@@ -1,0 +1,14 @@
+DICIONÁRIO ORTOGRÁFICO PORTUGUÊS DO BRASIL — VERO
+
+O dicionário pt_BR.aff / pt_BR.dic foi obtido do projeto LibreOffice Dictionaries,
+diretório pt_BR, em 1º de janeiro de 2027.
+
+Projeto: VERO — Verificador Ortográfico Livre, desenvolvido pela comunidade
+brasileira. Autor original indicado no projeto: Raimundo Santos Moura e equipe.
+Os arquivos README_pt_BR.txt e README_en.txt preservam os créditos e as
+informações de licenciamento recebidas junto ao dicionário.
+
+Licenças indicadas pelo projeto: GNU LGPL versão 3 e Mozilla Public License 2.0.
+As cópias integrais das licenças estão incluídas em assets/licenses.
+
+Fonte: https://github.com/LibreOffice/dictionaries/tree/master/pt_BR
