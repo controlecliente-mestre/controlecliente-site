@@ -44,7 +44,16 @@
       navigator.standalone === true;
   }
 
+  function erroServicoPush() {
+    return {
+      ok: false,
+      code: 'servico_push_indisponivel',
+      message: 'O navegador autorizou as notificações, mas não conseguiu concluir o registro no serviço de push. No Android, tente abrir o aplicativo pelo Google Chrome atualizado e confirme que os Serviços do Google Play estão ativos e atualizados. Verifique também a conexão com a internet e tente novamente. O Controle de Cliente continua funcionando normalmente; as mensagens permanecem disponíveis em Conversas.',
+    };
+  }
+
   window.ccAtivarNotificacoesPush = async function (chavePublica) {
+    let etapa = 'verificar suporte';
     try {
       if (!('Notification' in window) ||
           !('serviceWorker' in navigator) ||
@@ -72,7 +81,16 @@
         });
       }
 
-      // Este método é chamado somente depois do toque no botão do aplicativo.
+      if (!navigator.onLine) {
+        return JSON.stringify({
+          ok: false,
+          code: 'sem_conexao',
+          message: 'O aparelho está sem conexão com a internet. Conecte-se e tente ativar as notificações novamente.',
+        });
+      }
+
+      // A permissão é solicitada somente após o toque do cliente.
+      etapa = 'solicitar permissão';
       const permission = Notification.permission === 'granted'
         ? 'granted'
         : await Notification.requestPermission();
@@ -81,18 +99,22 @@
         return JSON.stringify({
           ok: false,
           code: 'permissao_recusada',
-          message: 'A permissão para mostrar notificações não foi concedida.',
+          message: 'As notificações do celular não foram ativadas. Sem problema: o aplicativo continua funcionando e as mensagens ficam disponíveis em Conversas.',
         });
       }
 
+      etapa = 'registrar serviço de notificações';
       const registration = await navigator.serviceWorker.register(
         workerPath,
         { scope: workerScope, updateViaCache: 'none' }
       );
+
+      etapa = 'aguardar ativação do serviço';
       await waitForActivation(registration);
 
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
+        etapa = 'criar inscrição no serviço de push';
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: base64UrlToUint8Array(chavePublica),
@@ -105,28 +127,49 @@
         userAgent: navigator.userAgent,
       });
     } catch (error) {
+      const nomeErro = error && typeof error.name === 'string'
+        ? error.name
+        : '';
+      const mensagemErro = error && typeof error.message === 'string'
+        ? error.message
+        : '';
+
+      if (etapa === 'criar inscrição no serviço de push' &&
+          (nomeErro === 'AbortError' ||
+           /registration failed - push service error/i.test(mensagemErro))) {
+        return JSON.stringify(erroServicoPush());
+      }
+
+      if (etapa === 'registrar serviço de notificações' ||
+          etapa === 'aguardar ativação do serviço') {
+        return JSON.stringify({
+          ok: false,
+          code: 'falha_service_worker',
+          message: 'O navegador não conseguiu preparar o serviço de notificações. Feche e abra o aplicativo novamente pelo navegador atualizado e tente outra vez. O restante do aplicativo continua funcionando normalmente.',
+        });
+      }
+
       return JSON.stringify({
         ok: false,
         code: 'falha',
-        message: error && typeof error.message === 'string'
-          ? error.message
-          : 'Não foi possível ativar as notificações neste aparelho.',
+        message: mensagemErro ||
+          'Não foi possível ativar as notificações neste aparelho. O aplicativo continua funcionando normalmente.',
       });
     }
   };
 })();
 
-  window.ccObterEndpointPushAtual = async function () {
-    try {
-      if (!('serviceWorker' in navigator)) return '';
-      const registration = await navigator.serviceWorker.getRegistration('/app/push/');
-      if (!registration || !registration.pushManager) return '';
-      const subscription = await registration.pushManager.getSubscription();
-      return subscription ? subscription.endpoint : '';
-    } catch (_) {
-      return '';
-    }
-  };
+window.ccObterEndpointPushAtual = async function () {
+  try {
+    if (!('serviceWorker' in navigator)) return '';
+    const registration = await navigator.serviceWorker.getRegistration('/app/push/');
+    if (!registration || !registration.pushManager) return '';
+    const subscription = await registration.pushManager.getSubscription();
+    return subscription ? subscription.endpoint : '';
+  } catch (_) {
+    return '';
+  }
+};
 
 window.ccCancelarPushAtual = async function () {
   try {
